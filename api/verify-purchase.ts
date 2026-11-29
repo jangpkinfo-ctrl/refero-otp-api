@@ -191,10 +191,27 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
 
     await batch.commit();
 
+    // ✅ NEW: Send Notification (Fire-and-forget)
+    const baseUrl = process.env.API_BASE_URL || `https://${req.headers.host}`;
+    
+    fetch(`${baseUrl}/api/send-notification`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Internal-Key': process.env.INTERNAL_API_KEY || '',
+      },
+      body: JSON.stringify({
+        userId: uid,
+        title: 'Plan Activated! 🎉',
+        body: `Your ${planMeta.tier.toUpperCase()} plan is now active. Start earning!`,
+        type: 'plan',
+        actionRoute: '/dashboard',
+      }),
+    }).catch(err => console.error('[verify-purchase] notification trigger failed:', err));
+
     // 6. Trigger Commissions ONLY on first purchase
     if (isFirstPurchase) {
       console.log(`[verify-purchase] First purchase. Triggering commissions.`);
-      const baseUrl = process.env.API_BASE_URL || `https://${req.headers.host}`;
       fetch(`${baseUrl}/api/process-commissions`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Internal-Key': process.env.INTERNAL_API_KEY || '' },

@@ -100,6 +100,24 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     await batch.commit();
 
+    // ✅ NEW: Send Notification (Fire-and-forget)
+    const baseUrl = process.env.API_BASE_URL || `https://${req.headers.host}`;
+    
+    fetch(`${baseUrl}/api/send-notification`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Internal-Key': process.env.INTERNAL_API_KEY || '',
+      },
+      body: JSON.stringify({
+        userId: userId,
+        title: 'Promo Code Applied! 🎁',
+        body: `Your ${codeData.tier.toUpperCase()} access has been activated.`,
+        type: 'plan',
+        actionRoute: '/dashboard',
+      }),
+    }).catch(err => console.error('[redeem-promo] notification trigger failed:', err));
+
     return res.status(200).json({ 
       success: true, 
       tier: codeData.tier,
