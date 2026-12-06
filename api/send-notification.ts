@@ -2,14 +2,22 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import * as admin from 'firebase-admin';
 
-// ─── Firebase Admin init ──────────────────────────────────────
+// ─── Firebase Admin init (Using Base64 Service Account) ───────
 if (!admin.apps.length) {
+  const serviceAccountBase64 = process.env.FIREBASE_SERVICE_ACCOUNT_BASE64;
+  
+  if (!serviceAccountBase64) {
+    console.error('❌ FIREBASE_SERVICE_ACCOUNT_BASE64 is not set.');
+    throw new Error('Missing FIREBASE_SERVICE_ACCOUNT_BASE64 env variable');
+  }
+
+  // Decode the Base64 string back into a JSON object
+  const serviceAccount = JSON.parse(
+    Buffer.from(serviceAccountBase64, 'base64').toString('utf-8')
+  );
+
   admin.initializeApp({
-    credential: admin.credential.cert({
-      projectId: process.env.FIREBASE_PROJECT_ID,
-      clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
-      privateKey: process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, '\n'),
-    }),
+    credential: admin.credential.cert(serviceAccount),
   });
 }
 
@@ -57,7 +65,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       console.error('Failed to save to inbox:', e);
     }
 
-    // ─── 2. Send Push Notification (separate try/catch so inbox stays valid) ────
+    // ─── 2. Send Push Notification ────
     let pushSent = false;
     let pushError: string | null = null;
 
@@ -78,12 +86,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             notification: {
               channelId: 'high_importance_channel',
               sound: 'default',
-              icon: 'ic_notification', // ✅ Add this drawable in Flutter
+              icon: 'ic_notification', // ✅ Matches your Flutter drawable
               defaultVibrateTimings: true,
               priority: 'high',
             },
           },
-          // ✅ iOS support (safe to include even if you don't ship iOS yet)
+          // ✅ iOS support
           apns: {
             payload: {
               aps: {
@@ -109,14 +117,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           await userRef.update({ fcmToken: admin.firestore.FieldValue.delete() });
         }
       }
+    } else {
+      console.log(`⚠️ No FCM token found for user ${userId}`);
     }
 
-    // ─── 3. Return success even if push failed (inbox is the source of truth) ────
+    // ─── 3. Return success even if push failed ────
     return res.status(200).json({
       success: true,
       inboxSaved,
       pushSent,
-      pushError, // helpful for debugging in admin panel
+      pushError,
     });
 
   } catch (error: any) {
