@@ -11,7 +11,6 @@ if (!admin.apps.length) {
     throw new Error('Missing FIREBASE_SERVICE_ACCOUNT_BASE64 env variable');
   }
 
-  // Decode the Base64 string back into a JSON object
   const serviceAccount = JSON.parse(
     Buffer.from(serviceAccountBase64, 'base64').toString('utf-8')
   );
@@ -24,6 +23,35 @@ if (!admin.apps.length) {
 const db = admin.firestore();
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
+  // ✅ 1. Handle CORS (Allows localhost for dev, and your domain for prod)
+  const origin = req.headers.origin;
+  const allowedOrigins = [
+    'http://localhost:5173',       // Local Vite/React (npm run dev)
+    'http://localhost:3000',       // Local React (CRA)
+    'https://www.referoglobal.com',// Production
+    'https://referoglobal.com'     // Production (no www)
+  ];
+
+  if (origin && allowedOrigins.includes(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+  } else {
+    // Fallback for safety
+    res.setHeader('Access-Control-Allow-Origin', 'https://www.referoglobal.com');
+  }
+  
+  res.setHeader('Access-Control-Allow-Credentials', 'true');
+  res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS,PATCH,DELETE,POST,PUT');
+  res.setHeader(
+    'Access-Control-Allow-Headers',
+    'X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version, x-internal-key'
+  );
+
+  // ✅ 2. Handle Preflight OPTIONS request (Required for CORS)
+  if (req.method === 'OPTIONS') {
+    return res.status(200).end();
+  }
+
+  // ✅ 3. Reject other methods
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
@@ -86,7 +114,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             notification: {
               channelId: 'high_importance_channel',
               sound: 'default',
-              icon: 'ic_notification', // ✅ Matches your Flutter drawable
+              icon: 'ic_notification', 
               defaultVibrateTimings: true,
               priority: 'high',
             },
