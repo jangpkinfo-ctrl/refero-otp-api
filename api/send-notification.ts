@@ -23,7 +23,7 @@ if (!admin.apps.length) {
 const db = admin.firestore();
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  // ✅ 1. Handle CORS (Allows localhost for dev, and your domain for prod)
+  // ✅ 1. Handle CORS
   const origin = req.headers.origin;
   const allowedOrigins = [
     'http://localhost:5173',       
@@ -55,9 +55,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  // ✅ 4. SECURITY CHECK (With .trim() to ignore invisible spaces)
+  // ✅ 4. SECURITY CHECK (FIXED to match your Vercel variable name)
   const providedKey = (req.headers['x-internal-key'] as string || '').trim();
-  const expectedKey = (process.env.INTERNAL_API_KEY || '').trim();
+  const expectedKey = (process.env.refero_notification_key || '').trim(); // 👈 FIXED HERE
 
   if (!providedKey || providedKey !== expectedKey) {
     console.error('❌ Unauthorized: Key mismatch. Provided:', `"${providedKey}"`);
