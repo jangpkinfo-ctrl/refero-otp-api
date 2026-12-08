@@ -26,16 +26,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   // ✅ 1. Handle CORS (Allows localhost for dev, and your domain for prod)
   const origin = req.headers.origin;
   const allowedOrigins = [
-    'http://localhost:5173',       // Local Vite/React (npm run dev)
-    'http://localhost:3000',       // Local React (CRA)
-    'https://www.referoglobal.com',// Production
-    'https://referoglobal.com'     // Production (no www)
+    'http://localhost:5173',       
+    'http://localhost:3000',       
+    'https://www.referoglobal.com',
+    'https://referoglobal.com'     
   ];
 
   if (origin && allowedOrigins.includes(origin)) {
     res.setHeader('Access-Control-Allow-Origin', origin);
   } else {
-    // Fallback for safety
     res.setHeader('Access-Control-Allow-Origin', 'https://www.referoglobal.com');
   }
   
@@ -46,7 +45,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     'X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version, x-internal-key'
   );
 
-  // ✅ 2. Handle Preflight OPTIONS request (Required for CORS)
+  // ✅ 2. Handle Preflight OPTIONS request
   if (req.method === 'OPTIONS') {
     return res.status(200).end();
   }
@@ -56,8 +55,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  // Security check
-  if (req.headers['x-internal-key'] !== process.env.INTERNAL_API_KEY) {
+  // ✅ 4. SECURITY CHECK (With .trim() to ignore invisible spaces)
+  const providedKey = (req.headers['x-internal-key'] as string || '').trim();
+  const expectedKey = (process.env.INTERNAL_API_KEY || '').trim();
+
+  if (!providedKey || providedKey !== expectedKey) {
+    console.error('❌ Unauthorized: Key mismatch. Provided:', `"${providedKey}"`);
     return res.status(401).json({ error: 'Unauthorized' });
   }
 
@@ -77,7 +80,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const userData = userDoc.data() ?? {};
     const fcmToken = userData.fcmToken as string | undefined;
 
-    // ─── 1. Save to Notification Center (Inbox) — always succeeds ────
+    // ─── 1. Save to Notification Center (Inbox) ────
     let inboxSaved = false;
     try {
       await userRef.collection('notifications').add({
@@ -119,7 +122,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
               priority: 'high',
             },
           },
-          // ✅ iOS support
           apns: {
             payload: {
               aps: {
@@ -135,7 +137,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         pushError = e.code || e.message;
         console.error('FCM send failed:', e.code, e.message);
 
-        // ✅ Cleanup: remove dead tokens so we don't retry them forever
         if (
           e.code === 'messaging/registration-token-not-registered' ||
           e.code === 'messaging/invalid-registration-token' ||
@@ -149,7 +150,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       console.log(`⚠️ No FCM token found for user ${userId}`);
     }
 
-    // ─── 3. Return success even if push failed ────
     return res.status(200).json({
       success: true,
       inboxSaved,
