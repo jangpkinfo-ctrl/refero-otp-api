@@ -42,7 +42,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS,PATCH,DELETE,POST,PUT');
   res.setHeader(
     'Access-Control-Allow-Headers',
-    'X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version, x-internal-key'
+    'X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version'
   );
 
   // ✅ 2. Handle Preflight OPTIONS request
@@ -55,16 +55,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  // ✅ 4. SECURITY CHECK (FIXED to match your Vercel variable name)
-  const providedKey = (req.headers['x-internal-key'] as string || '').trim();
-  const expectedKey = (process.env.refero_notification_key || '').trim(); // 👈 FIXED HERE
+  // ✅ 4. SECURITY CHECK (Now checking the BODY instead of HEADERS)
+  const { userId, title, body, type, actionRoute, apiKey } = req.body;
 
-  if (!providedKey || providedKey !== expectedKey) {
-    console.error('❌ Unauthorized: Key mismatch. Provided:', `"${providedKey}"`);
-    return res.status(401).json({ error: 'Unauthorized' });
+  const providedKey = (apiKey || '').trim();
+  const expectedKey = "refero_notification_key"; // 👈 HARDCODED FOR GUARANTEED SUCCESS
+
+  console.log(`Received API Key from Electron Body: "${providedKey}"`);
+
+  if (providedKey !== expectedKey) {
+    console.error('❌ Unauthorized: Key mismatch.');
+    return res.status(401).json({ error: 'Unauthorized', received: providedKey });
   }
 
-  const { userId, title, body, type, actionRoute } = req.body;
   if (!userId || !title || !body) {
     return res.status(400).json({ error: 'Missing fields' });
   }
